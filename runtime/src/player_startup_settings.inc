@@ -50,6 +50,8 @@ static void apply_extra_player_settings(const PSXRecompV4::UserSettings& prefs,
         if (id=="audio.buffer_ms") { audio_buffer=std::stoi(value); }
         if (id=="controller.anti_deadzone") { controller_anti_deadzone=std::stoi(value); }
         if (id=="controller.experimental_jogcon_force_feedback_invert") { g_jogcon_ffb_invert=value=="true"; }
+        if (id=="controller.vibration") { g_controller_vibration=value=="true"; }
+        if (id=="controller.background_input") { g_controller_background_input=value=="true"; }
         if (id=="controller.select_shortcuts") { g_title_select_shortcuts=g_player_title_select_allowed && (value=="true"); }
     }
 }
@@ -103,6 +105,8 @@ static std::map<std::string,std::string> player_settings_baseline(bool fast_boot
     values["controller.anti_deadzone"]=player_setting_text(controller_anti_deadzone);
     values["controller.experimental_jogcon_force_feedback_invert"]=player_setting_flag(g_jogcon_ffb_invert!=0);
     values["controller.select_shortcuts"]=player_setting_flag(g_title_select_shortcuts!=0);
+    values["controller.vibration"]=player_setting_flag(g_controller_vibration!=0);
+    values["controller.background_input"]=player_setting_flag(g_controller_background_input!=0);
     if (const char* id=psx_ir_id_for(g_video_dynres_min)) values["video.dynamic_resolution_min"]=id;
     values["video.fast_boot"]=player_setting_flag(fast_boot);
     values["video.bios_hle"]=player_setting_flag(bios_hle);

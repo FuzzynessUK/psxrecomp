@@ -71,6 +71,10 @@ void psx_host_set_post_uniform(const char *name, float x, float y, float z, floa
  * `event` is an SDL_Event*. NULL unregisters. */
 typedef int (*PsxHostInputSinkFn)(const void *event, void *ctx);
 void psx_host_set_input_sink(PsxHostInputSinkFn fn, void *ctx);
+/* A second sink for the title's HUD layer (an always-on game window that
+ * takes the mouse): it sees an event only when the menu's sink did not
+ * consume it. Main thread; NULL unregisters. */
+void psx_host_set_hud_input_sink(PsxHostInputSinkFn fn, void *ctx);
 int  psx_host_input_sink_dispatch(const void *event);
 void psx_host_set_ui_capture(int on);
 int  psx_host_ui_capture_active(void);

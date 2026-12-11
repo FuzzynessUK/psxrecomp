@@ -1492,6 +1492,12 @@ extern "C" void psx_mod_set_rewind_blocked(int blocked) {
  * VBlank so a value the mod stops refreshing lapses (psx_host_rumble.h). */
 static PsxHostRumbleSlot g_mod_rumble[PSX_MAX_PLAYERS];
 static uint32_t          g_rumble_vblank = 0;
+/* [controller] vibration = false: no rumble reaches any controller (game or
+ * mod rumble). Set at start and live from the launcher's Controller page. */
+static int               g_controller_vibration = 1;
+/* [controller] background_input = false: controllers are not read while the
+ * game window does not have input focus (the PLAYER 1 card's tick box). */
+static int               g_controller_background_input = 1;
 
 extern "C" int psx_mod_set_host_rumble(uint32_t player, uint32_t small,
                                        uint32_t large) {
@@ -6086,6 +6092,7 @@ static void update_controller_rumble(void) {
         uint8_t small = 0, large = 0;
         sio_get_pad_rumble(s, &small, &large);
         psx_host_rumble_merge(&g_mod_rumble[s], g_rumble_vblank, &small, &large);
+        if (!g_controller_vibration) small = large = 0;
         if (!p.handle) {
             if (trace && (!p.rumble_known || p.rumble_small != small ||
                           p.rumble_large != large))
@@ -6632,6 +6639,13 @@ static PadSources pad_sources_for(const PlayerInput& p, bool dev_here) {
     /* ...except Steam's desktop-layout echo of P1's own Valve pad. */
     s.keybinds = !(&p == &g_players[0] && steam_desktop_echo_guard());
     s.all_pads = dev_here;
+    /* Background input off: no controller reaches the game while another
+     * window has focus (every reader of the pad goes through these flags, so
+     * nothing is left held either). */
+    if (!g_controller_background_input && !host_hotkey_input_focused()) {
+        if (p.kind == 2) s.device = false;
+        s.all_pads = false;
+    }
     return s;
 }
 
@@ -8538,13 +8552,22 @@ static int normalize_hotkey_pad_binding(int binding, int fallback) {
     return fallback;
 }
 
+/* [controller] background_input = false also covers the pad shortcuts and
+ * the save-state menu: they read the gamepad directly, so with another game
+ * in front, Select+R1 there opened this one's state menu and the next Cross
+ * loaded a state (Tomba user, 2026-12-10). */
+static bool p1_controller_backgrounded(void) {
+    return !g_controller_background_input && !host_hotkey_input_focused();
+}
+
 /* P1 host controller state for shortcut polling: the debug host layer while
- * armed, else P1's assigned SDL gamepad. */
+ * armed, else P1's assigned SDL gamepad (nothing while backgrounded). */
 static int p1_host_button_down(void*, int code) {
     uint16_t word;
     uint8_t st[4], lt, rt;
     if (host_pad_layer(&word, st, &lt, &rt))
         return (host_layer_sdl_held(word) >> code) & 1u;
+    if (p1_controller_backgrounded()) return 0;
     SDL_GameController* h = g_players[0].handle;
     if (!h || code < 0 || code >= SDL_CONTROLLER_BUTTON_MAX) return 0;
     return SDL_GameControllerGetButton(h, (SDL_GameControllerButton)code) != 0;
@@ -8564,6 +8587,7 @@ static int p1_host_axis_value(void*, int axis) {
         default: return 0;
         }
     }
+    if (p1_controller_backgrounded()) return 0;
     SDL_GameController* h = g_players[0].handle;
     if (!h || axis < 0 || axis >= SDL_CONTROLLER_AXIS_MAX) return 0;
     return SDL_GameControllerGetAxis(h, (SDL_GameControllerAxis)axis);
@@ -8806,7 +8830,8 @@ static void savestate_menu_poll_nav(uint32_t now_ms) {
 
     /* Match the displayed PSX labels and the player's actual bindings. This
      * also includes keyboard-as-pad and the explicit TCP host input layer. */
-    uint16_t buttons = pad_buttons_for(g_players[0], 1, true);
+    uint16_t buttons = (g_players[0].kind == 2 && p1_controller_backgrounded())
+        ? (uint16_t)0xFFFF : pad_buttons_for(g_players[0], 1, true);
     uint16_t host_word;
     uint8_t sticks[4], lt, rt;
     if (host_pad_layer(&host_word, sticks, &lt, &rt)) buttons = host_word;
@@ -8886,6 +8911,22 @@ static void savestate_menu_poll_toggle_buttons(void) {
  * fast-forward block runs exactly as if Turbo were held. Cleared by the next
  * press, so a hold-to-run Turbo release never cancels a latched run. */
 static int g_manual_turbo_latched = 0;
+
+/* Mod-requested fast-forward (psx_mod_request_fast_forward): a title mod
+ * speeds up stretches the player only watches (e.g. scripted cutscene waits).
+ * Each request covers the current and the next guest frame, so the mod calls
+ * it every frame it applies and it lapses on its own. Never in netplay. */
+static uint32_t g_mod_ff_multiplier = 0;
+static int g_mod_ff_frames = 0;
+
+extern "C" int psx_mod_request_fast_forward(uint32_t multiplier) {
+    if ((multiplier != 0 && (multiplier < 2 || multiplier > 8)) ||
+        psx_netplay_active())
+        return 0;
+    g_mod_ff_multiplier = multiplier;
+    g_mod_ff_frames = 2;
+    return 1;
+}
 
 static void fast_forward_toggle_flip(void) {
     char msg[40];
@@ -10267,6 +10308,7 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
     }
 
     bool manual_turbo_requested = false;
+    bool mod_turbo_requested = false;
     {
         const Uint8* keys = SDL_GetKeyboardState(NULL);
         /* Keyboard ([KeyMap] Turbo, default Tab) or the controller host
@@ -10283,6 +10325,11 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
         manual_turbo_requested = g_manual_turbo_latched || (!g_fast_forward_toggle_mode &&
             (kb_turbo || hotkey_shortcut_down(PSX_ASSIST_BIND_FAST_FORWARD,
                                              g_hotkey_pad_fast_forward)));
+        if (g_mod_ff_frames > 0) {
+            g_mod_ff_frames--;
+            mod_turbo_requested = !manual_turbo_requested &&
+                !psx_netplay_active() && !psx_selfcheck_resim_active();
+        }
     }
 
 #ifndef PSX_SDL_NO_AUDIO
@@ -10296,7 +10343,8 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
         /* Drop host output only; the canonical SPU/CD simulation keeps running. */
         const int accelerated_audio_sink = (psx_audio_sync_enabled() &&
             (psx_bios_hle_boot_turbo_active() ||
-             (manual_turbo_requested && manual_fast_forward_multiplier() != 1.0))) ||
+             (manual_turbo_requested && manual_fast_forward_multiplier() != 1.0) ||
+             mod_turbo_requested)) ||
             (turbo_loads_active && g_turbo_audio_sink_enabled);
         const int catchup_audio_sink = sdl_audio_catchup_sink(
             accelerated_audio_sink || fmv_skip_active);
@@ -10368,12 +10416,15 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
          * Rewind / Save states so the launcher's binding editor covers it.
          * g_manual_turbo_latched is the press-to-lock twin (TurboToggle /
          * fast_forward_toggle_pad) and drives the same path. */
-        if (manual_turbo_requested) {
-            const double mult = manual_fast_forward_multiplier();
+        if (manual_turbo_requested || mod_turbo_requested) {
+            const double mult = manual_turbo_requested
+                ? manual_fast_forward_multiplier()
+                : (g_mod_ff_multiplier ? (double)g_mod_ff_multiplier : -1.0);
             const int present_every = psx_fast_forward_present_every(mult);
             manual_turbo_active = true;
             s_presentation_fast_forward = 1;
-            if (!turbo_was_down && !g_manual_turbo_latched) {
+            if (!turbo_was_down && !g_manual_turbo_latched &&
+                manual_turbo_requested) {
                 char msg[40];
                 if (mult < 0)
                     snprintf(msg, sizeof(msg), "Fast forward: max");

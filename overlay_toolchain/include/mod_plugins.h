@@ -264,6 +264,10 @@ void psx_mod_set_retained_scene_predicate(PSXModRetainedScenePredicate predicate
 typedef int (*PSXModWorldScenePredicate)(void);
 void psx_mod_set_world_scene_predicate(PSXModWorldScenePredicate predicate);
 
+/* Opt-in native 4:3 scene classifier (see runtime/include/mod_plugins.h). */
+typedef int (*PSXModNativeScenePredicate)(void);
+void psx_mod_set_native_scene_predicate(PSXModNativeScenePredicate predicate);
+
 /*
  * Read the committed value of one of this package's declared options, as the
  * player left it in the launcher (or the manifest default when untouched).

@@ -533,6 +533,15 @@ void psx_mod_set_retained_scene_predicate(PSXModRetainedScenePredicate predicate
 typedef int (*PSXModWorldScenePredicate)(void);
 void psx_mod_set_world_scene_predicate(PSXModWorldScenePredicate predicate);
 
+/* Opt-in native 4:3 scene classifier. A nonzero result presents the current
+ * frame at native 4:3 (black side borders) in every widescreen mode, ahead of
+ * the renderer's own world/2D inference: for scenes known to have only a 4:3
+ * backdrop, whose sides would otherwise show wrapped/stale art. Zero defers to
+ * the normal classifier; NULL removes it. Pure, cheap, emulation thread; no
+ * GPU calls, allocation or guest writes. Cleared at every session start. */
+typedef int (*PSXModNativeScenePredicate)(void);
+void psx_mod_set_native_scene_predicate(PSXModNativeScenePredicate predicate);
+
 /*
  * Read the committed value of one of this package's declared options, as the
  * player left it in the launcher (or the manifest default when untouched).
@@ -703,6 +712,16 @@ int psx_mod_set_internal_resolution(uint32_t target_lines);
  * machine realtime speed and is for experimental game-owned frame-rate mods.
  */
 int psx_mod_set_native_vblank_rate(uint32_t frames_per_second);
+/*
+ * Fast-forward the current and the next guest frame at multiplier x real time
+ * (2..8, or 0 for host speed: no wall-clock pacing at all) through the host's manual fast-forward path: guest timing is
+ * untouched, only wall-clock pacing and presentation change, and accelerated
+ * audio output is dropped like the player's own fast-forward. Call it on every
+ * frame it should apply (e.g. while a cutscene only waits); it lapses on its
+ * own. The player's fast-forward wins. Ignored in netplay. Returns 1 when
+ * accepted.
+ */
+int psx_mod_request_fast_forward(uint32_t multiplier);
 
 /* Retired temporal-blend APIs. All return 0 without modifying renderer,
  * VSync, guest pacing or presentation state. Old packages must remove their

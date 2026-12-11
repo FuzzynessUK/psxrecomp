@@ -157,8 +157,19 @@ void psx_host_set_input_sink(PsxHostInputSinkFn fn, void *ctx) {
     s_sink_ctx = ctx;
 }
 
+/* The title's HUD sink: after the menu's, so an open menu keeps every event. */
+static PsxHostInputSinkFn s_hud_sink_fn = NULL;
+static void *s_hud_sink_ctx = NULL;
+
+void psx_host_set_hud_input_sink(PsxHostInputSinkFn fn, void *ctx) {
+    s_hud_sink_fn = fn;
+    s_hud_sink_ctx = ctx;
+}
+
 int psx_host_input_sink_dispatch(const void *event) {
-    return (s_sink_fn && event) ? (s_sink_fn(event, s_sink_ctx) != 0) : 0;
+    if (!event) return 0;
+    if (s_sink_fn && s_sink_fn(event, s_sink_ctx) != 0) return 1;
+    return s_hud_sink_fn ? (s_hud_sink_fn(event, s_hud_sink_ctx) != 0) : 0;
 }
 
 void psx_host_set_ui_capture(int on) { s_ui_capture = on ? 1 : 0; }

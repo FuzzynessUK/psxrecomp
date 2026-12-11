@@ -210,6 +210,9 @@ int player_settings_set(void* context,const char* package,const char* feature,co
         s_player_settings_error="Could not save settings.toml."; return 0;
     }
     s_player_setting_values[option]=value;
+    /* Vibration also applies at once (Controller page, in-game overlay). */
+    if (!std::strcmp(option,"controller.vibration")) g_controller_vibration=!std::strcmp(value,"true");
+    if (!std::strcmp(option,"controller.background_input")) g_controller_background_input=!std::strcmp(value,"true");
     return 1;
 }
 int player_settings_enable(void* context,const char* package,const char* feature,int enabled) {

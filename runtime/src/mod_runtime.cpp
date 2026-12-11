@@ -3959,6 +3959,12 @@ extern "C" void psx_mod_tag_feedback_rect(uint32_t primitive) {
     gpu_ws_tag_feedback_rect(primitive);
 }
 
+/* Kept out of gpu.c: that file is part of the execution identity that
+ * savestates are keyed on. */
+extern "C" void psx_mod_set_native_scene_predicate(PSXModNativeScenePredicate predicate) {
+    gpu_ws_set_native_scene_predicate(predicate);
+}
+
 extern "C" void psx_mod_set_adaptive_backdrop_preload(int enabled) {
     gpu_ws_set_adaptive_backdrop_preload(enabled);
 }

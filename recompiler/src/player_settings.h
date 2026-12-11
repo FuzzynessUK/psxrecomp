@@ -70,6 +70,8 @@ inline const PlayerSettingSpec kExtraPlayerSettings[] = {
     {"controller","anti_deadzone","Analog anti-deadzone (0-32767)","General",PlayerSettingKind::Integer,0,32767,""},
     {"controller","experimental_jogcon_force_feedback_invert","Invert JogCon force feedback","General",PlayerSettingKind::Boolean,0,1,""},
     {"controller","select_shortcuts","Enable fallback Select shortcuts","General",PlayerSettingKind::Boolean,0,1,""},
+    {"controller","vibration","Controller vibration","General",PlayerSettingKind::Boolean,0,1,""},
+    {"controller","background_input","Controller input while the window is in the background","General",PlayerSettingKind::Boolean,0,1,""},
     {"audio","spu_hq","Enhanced audio (high-quality mix)","General",PlayerSettingKind::Boolean,0,1,""},
     {"video","rewind","Rewind","General",PlayerSettingKind::Boolean,0,1,"",kRewind},
     {"video","rewind_depth","Rewind buffer (50, 100, 150 or 200)","General",PlayerSettingKind::Integer,50,200,"",kRewind},
