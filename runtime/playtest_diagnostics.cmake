@@ -16,6 +16,15 @@ function(psxrecomp_playtest_diagnostics_defaults target)
     else()
         set(_public 0)
     endif()
+    # A title may set PSX_DIAGNOSTICS_RECORDING_DEFAULT to OFF before calling
+    # this to ship recording off by default (saved Mods choices still win).
+    if(DEFINED PSX_DIAGNOSTICS_RECORDING_DEFAULT AND NOT PSX_DIAGNOSTICS_RECORDING_DEFAULT)
+        set(_recording false)
+        set(_recording_text off)
+    else()
+        set(_recording true)
+        set(_recording_text on)
+    endif()
     set(_targets ${target})
     if(TARGET ${target}-pgxp)
         list(APPEND _targets ${target}-pgxp)
@@ -41,14 +50,15 @@ function(psxrecomp_playtest_diagnostics_defaults target)
                 "-DPSX_MODS_DIR=$<TARGET_FILE_DIR:${_target}>/mods"
                 "-DPSX_DIAGNOSTICS_ID=${DIAG_MOD_ID}"
                 "-DPSX_PUBLIC_RELEASE=${_public}"
+                "-DPSX_RECORDING_DEFAULT=${_recording}"
                 "-DPSX_LABEL=${_target}"
                 -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/psx_playtest_diagnostics_defaults.cmake"
             VERBATIM)
     endforeach()
     if(_public)
-        message(STATUS "psxrecomp: ${target} public release; ${DIAG_MOD_ID} recording default on; optional display off")
+        message(STATUS "psxrecomp: ${target} public release; ${DIAG_MOD_ID} recording default ${_recording_text}; optional display off")
     else()
-        message(STATUS "psxrecomp: ${target} non-public build; ${DIAG_MOD_ID} recording default on; optional display off")
+        message(STATUS "psxrecomp: ${target} non-public build; ${DIAG_MOD_ID} recording default ${_recording_text}; optional display off")
     endif()
 endfunction()
 
